@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { background-color: #12121b; color: #fff; font-family: 'Tahoma', sans-serif; min-height: 100vh; padding-bottom: 50px; }
+    .login-box { max-width: 400px; margin: 15vh auto; background: #1e1e2d; padding: 40px; border-radius: 20px; text-align: center; border: 1px solid #fb8500; }
+    
+    .ceo-nav { background: #1e1e2d; padding: 15px; border-bottom: 3px solid #fb8500; display: flex; justify-content: center; align-items: center; gap: 15px; position: sticky; top: 0; z-index: 1000; box-shadow: 0 4px 15px rgba(0,0,0,0.5); flex-wrap: wrap;}
+    .nav-btn { font-size: 1rem; font-weight: bold; border-radius: 30px; padding: 8px 20px; border: 2px solid transparent; background: #2b2b40; color: #aaa; transition: 0.3s; cursor: pointer; }
+    .nav-btn:hover { background: #3b3b54; color: #fff; }
+    .nav-btn.active-repair { background: #3273dc; color: #fff; border-color: #72a2ed; box-shadow: 0 0 15px rgba(50, 115, 220, 0.4); }
+    .nav-btn.active-food { background: #48c774; color: #fff; border-color: #7ce79c; box-shadow: 0 0 15px rgba(72, 199, 116, 0.4); }
+
+    .dashboard-container { width: 98%; max-width: 1800px; margin: 20px auto; padding: 10px; }
+    .hidden-section { display: none !important; }
+    
+    .stat-card { background: #1e1e2d; border-radius: 15px; padding: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); border-left: 5px solid #fb8500; height: 100%; transition: transform 0.2s; }
+    .stat-card:hover { transform: translateY(-5px); }
+    .stat-card.green { border-left-color: #48c774; }
+    .stat-card.blue { border-left-color: #3273dc; }
+    .stat-card.red { border-left-color: #ff3860; }
+    .stat-card.yellow { border-left-color: #ffdd57; }
+    .stat-card.purple { border-left-color: #b86bff; }
+    .stat-card.grey { border-left-color: #90a4ae; }
+    .stat-value { font-size: 1.8rem; font-weight: bold; margin-top: 10px; }
+    
+    .table { background-color: transparent; color: #fff; width: 100%; white-space: nowrap; }
+    .table thead th, .table th { color: #ffffff !important; border-bottom: 2px solid #555 !important; font-size: 0.9rem !important; font-weight: bold !important; vertical-align: middle !important; }
+    .table td { border-bottom: 1px solid #2b2b40; vertical-align: middle; font-size: 0.9rem; }
+    
+    .box-dark { background: #1e1e2d; border-radius: 15px; padding: 20px; margin-bottom: 20px; overflow: hidden; height: 100%; border: 1px solid #2b2b40; }
+    .filter-box { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #444; }
+    select { background-color: #3b3b54 !important; color: white !important; border: none !important; }
+    .rank-badge { background: #ffdd57; color: #000; padding: 2px 8px; border-radius: 50%; font-weight: bold; font-size: 0.8rem; margin-right: 10px;}
+    
+    .sync-status { font-size: 0.85rem; color: #48c774; margin-left: auto; display: flex; align-items: center; gap: 8px;}
+    .sync-dot { height: 10px; width: 10px; background-color: #48c774; border-radius: 50%; display: inline-block; animation: blink 2s infinite; }
+    @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.3; box-shadow: 0 0 10px #48c774; } 100% { opacity: 1; } }
+  </style>
+</head>
+<body>
+
+  <div id="login-section" class="login-box">
+    <h1 class="title is-4 has-text-white mb-5"><i class="fas fa-crown has-text-warning"></i> CEO Portal</h1>
+    <form onsubmit="event.preventDefault(); login();">
+      <div class="field"><div class="control has-icons-left"><input class="input is-large has-text-centered is-rounded" type="password" id="pinInput" placeholder="รหัสผ่านผู้บริหาร" required style="background:#2b2b40; color:#fff; border:none;"><span class="icon is-left"><i class="fas fa-key"></i></span></div></div>
+      <button type="submit" id="btn-login" class="button is-warning is-rounded is-fullwidth is-large mt-5"><b>เข้าสู่ระบบ</b></button>
+    </form>
+    <p id="login-error" class="has-text-danger mt-3 has-text-weight-bold"></p>
+  </div>
+
+  <div id="ceo-navigation" class="ceo-nav hidden-section">
+    <button class="nav-btn active-repair" id="btn-nav-repair" onclick="switchTab('repair')"><i class="fas fa-tools mr-2"></i> ศูนย์รวมงานซ่อม & ขาย</button>
+    <button class="nav-btn" id="btn-nav-food" onclick="switchTab('food')"><i class="fas fa-utensils mr-2"></i> ร้านอาหารป่า</button>
+    <div class="sync-status"><span class="sync-dot" id="sync-indicator"></span><span id="last-sync-time">รอการดึงข้อมูล...</span></div>
+    <button class="button is-danger is-outlined is-rounded ml-4" onclick="location.reload()">🔒 ออก</button>
+  </div>
+
+  <div id="repair-dashboard" class="dashboard-container hidden-section">
+    <div class="is-flex is-justify-content-space-between is-align-items-center mb-5">
+      <h1 class="title is-4 has-text-info"><i class="fas fa-chart-line"></i> ภาพรวมศูนย์บริการ (ซ่อมและขาย) <span class="tag is-success is-light is-rounded ml-2">Live 🟢</span></h1>
+      <button class="button is-success is-small is-rounded" onclick="exportToCSV('repair')"><i class="fas fa-file-excel mr-2"></i> โหลด Excel</button>
+    </div>
+
+    <div class="filter-box">
+      <div class="columns is-mobile is-multiline">
+        <div class="column is-4-tablet is-12-mobile"><label class="label has-text-grey-light is-small">📅 เลือกเดือน</label><div class="select is-fullwidth"><select id="r-month" onchange="updateRepairView()"></select></div></div>
+        <div class="column is-4-tablet is-12-mobile"><label class="label has-text-grey-light is-small">🏪 เลือกสาขา</label><div class="select is-fullwidth"><select id="r-branch" onchange="updateRepairView()"></select></div></div>
+        <div class="column is-4-tablet is-12-mobile"><label class="label has-text-grey-light is-small">⚙️ เลือกช่าง</label><div class="select is-fullwidth"><select id="r-tech" onchange="updateRepairView()"></select></div></div>
+      </div>
+    </div>
+
+    <div class="columns is-multiline is-justify-content-center mb-2">
+      <div class="column is-one-fifth-desktop is-half-tablet"><div class="stat-card yellow"><p class="is-size-7 has-text-grey-light">งานค้างซ่อม (เครื่อง)</p><p class="stat-value has-text-warning" id="r-p-jobs">0</p></div></div>
+      <div class="column is-one-fifth-desktop is-half-tablet"><div class="stat-card red"><p class="is-size-7 has-text-grey-light">เงินแดง (รอเก็บ)</p><p class="stat-value has-text-danger" id="r-p-money">฿0</p></div></div>
+      <div class="column is-one-fifth-desktop is-half-tablet"><div class="stat-card blue"><p class="is-size-7 has-text-grey-light">ซ่อมเสร็จส่งลูกค้า (เครื่อง)</p><p class="stat-value has-text-info" id="r-d-jobs">0</p></div></div>
+      <div class="column is-one-fifth-desktop is-half-tablet"><div class="stat-card red"><p class="is-size-7 has-text-grey-light">ตีกลับ/ซ่อมไม่ได้ (Loss)</p><p class="stat-value has-text-danger" id="r-ret-jobs">0</p></div></div>
+      <div class="column is-one-fifth-desktop is-half-tablet"><div class="stat-card green" style="background:#1b2a22;"><p class="is-size-7 has-text-grey-light">รายได้งานซ่อม (บาท)</p><p class="stat-value has-text-success" id="r-money">฿0</p></div></div>
+    </div>
+    
+    <div class="columns is-multiline is-justify-content-center mb-2">
+      <div class="column is-4-desktop is-half-tablet"><div class="stat-card grey"><p class="is-size-7 has-text-grey-light">สินค้ารอขายในคลัง (เครื่อง)</p><p class="stat-value has-text-grey-light" id="s-inv-jobs">0</p></div></div>
+      <div class="column is-4-desktop is-half-tablet"><div class="stat-card purple"><p class="is-size-7 has-text-grey-light">ขายออกแล้ว (เครื่อง)</p><p class="stat-value" style="color: #b86bff;" id="s-sold-jobs">0</p></div></div>
+      <div class="column is-4-desktop is-half-tablet"><div class="stat-card purple" style="background:#261830;"><p class="is-size-7 has-text-grey-light">รายได้ซ่อมขาย (บาท)</p><p class="stat-value" style="color: #d05ce3;" id="s-money">฿0</p></div></div>
+    </div>
+    
+    <div class="columns is-multiline is-justify-content-center mb-5">
+      <div class="column is-6-desktop is-8-tablet">
+        <div class="stat-card green has-text-centered" style="border-width: 2px; background: linear-gradient(135deg, #1b2a22, #121e16);">
+          <p class="is-size-6 has-text-grey-light">⭐ รายได้รวมสุทธิ (ซ่อม+ขาย)</p>
+          <p class="stat-value has-text-success" style="font-size: 2.5rem;" id="total-money">฿0</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="columns is-desktop is-multiline">
+      <div class="column is-8">
+        <div class="box-dark">
+          <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+            <h2 class="subtitle is-6 has-text-white mb-0"><i class="fas fa-chart-line has-text-info"></i> แนวโน้มการทำเงิน (ซ่อม VS ขาย)</h2>
+            <div class="select is-small is-rounded">
+              <select id="r-trend-type" onchange="updateRepairView()" style="border: 1px solid #72a2ed;">
+                <option value="daily_repair">🏎️ รายวัน: งานซ่อม (เส้นแข่งช่าง)</option>
+                <option value="daily_sale">🛒 รายวัน: งานซ่อมขาย (เส้นแข่งช่าง)</option>
+                <option value="weekly_repair">📆 รายสัปดาห์: งานซ่อม (เส้นแข่งช่าง)</option>
+                <option value="weekly_sale">📦 รายสัปดาห์: งานซ่อมขาย (เส้นแข่งช่าง)</option>
+                <option value="monthly" selected>📊 รายเดือน: รวม 2 ฝั่ง (กราฟแท่ง)</option>
+              </select>
+            </div>
+          </div>
+          <canvas id="repairTrendChart" height="100"></canvas>
+        </div>
+      </div>
+      <div class="column is-4"><div class="box-dark"><h2 class="subtitle is-6 has-text-white mb-3"><i class="fas fa-chart-pie has-text-success"></i> สัดส่วนรายได้สาขา (ซ่อม+ขาย)</h2><canvas id="repairPieChart" height="200"></canvas></div></div>
+    </div>
+
+    <div class="columns is-desktop">
+      <div class="column is-12">
+        <div class="box-dark">
+          <h2 class="subtitle is-6 has-text-warning mb-3"><i class="fas fa-users-cog"></i> ตารางประสิทธิภาพช่าง (KPIs) - รวมงานซ่อมและงานขาย</h2>
+          <div class="table-container">
+            <table class="table is-narrow is-fullwidth">
+              <thead style="background: rgba(255,255,255,0.05);">
+                <tr>
+                  <th>ชื่อช่าง</th>
+                  <th class="has-text-centered has-text-info">ซ่อมเสร็จ</th>
+                  <th class="has-text-centered" style="color: #b86bff;">ขายออก</th>
+                  <th class="has-text-right has-text-info">รายได้งานซ่อม</th>
+                  <th class="has-text-right" style="color: #b86bff;">รายได้งานขาย</th>
+                  <th class="has-text-right has-text-success">รายได้งานรวม</th>
+                  <th class="has-text-centered has-text-danger">ตีกลับ(ซ่อม)</th>
+                  <th class="has-text-centered has-text-warning">ค้างมือ(ซ่อม)</th>
+                  <th class="has-text-right has-text-danger">เงินแดง(รอเก็บ)</th>
+                  <th class="has-text-centered has-text-grey">งานซ่อมรอขาย</th>
+                </tr>
+              </thead>
+              <tbody id="tb-unified-tech"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="columns is-desktop is-multiline">
+      <div class="column is-12">
+        <div class="box-dark">
+          <h2 class="subtitle is-6 has-text-white mb-3"><i class="fas fa-store"></i> สรุปยอดแยกตามสาขา (รวมซ่อมและขาย)</h2>
+          <div class="table-container">
+            <table class="table is-narrow is-fullwidth">
+              <thead style="background: rgba(255,255,255,0.05);">
+                <tr>
+                  <th>สาขา</th>
+                  <th class="has-text-centered has-text-info">ซ่อมเสร็จ</th>
+                  <th class="has-text-right has-text-info">รายได้ซ่อม</th>
+                  <th class="has-text-centered" style="color: #b86bff;">ขายออก</th>
+                  <th class="has-text-right" style="color: #b86bff;">รายได้ขาย</th>
+                  <th class="has-text-right has-text-success">ยอดรวมสาขา</th>
+                  <th class="has-text-centered has-text-warning">งานค้างซ่อม</th>
+                  <th class="has-text-right has-text-danger">เงินแดง(รอเก็บ)</th>
+                </tr>
+              </thead>
+              <tbody id="tb-branch"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="columns is-desktop is-multiline">
+      <div class="column is-6">
+        <div class="box-dark">
+          <h2 class="subtitle is-6 has-text-info mb-3"><i class="fas fa-tools"></i> 5 อันดับ เครื่องที่ซ่อมบ่อยสุด</h2>
+          <div class="table-container"><table class="table is-narrow"><thead><tr><th>อันดับ</th><th>ประเภทเครื่อง</th><th class="has-text-centered">ซ่อม (เครื่อง)</th></tr></thead><tbody id="tb-top5"></tbody></table></div>
+        </div>
+      </div>
+      <div class="column is-6">
+        <div class="box-dark" style="border-color: #b86bff;">
+          <h2 class="subtitle is-6 mb-3" style="color:#b86bff;"><i class="fas fa-shopping-cart"></i> 5 อันดับ เครื่องที่ขายดีสุด</h2>
+          <div class="table-container"><table class="table is-narrow"><thead><tr><th>อันดับ</th><th>ประเภทเครื่อง</th><th class="has-text-centered">ขาย (เครื่อง)</th></tr></thead><tbody id="tb-top5-sale"></tbody></table></div>
+        </div>
+      </div>
+      
+      <div class="column is-6">
+        <div class="box-dark">
+          <h2 class="subtitle is-6 has-text-warning mb-3"><i class="fas fa-search-dollar"></i> อัตราการเคลมงานซ่อม (QC)</h2>
+          <div class="table-container"><table class="table is-narrow"><thead><tr><th>ชื่อช่าง</th><th class="has-text-centered">ทั้งหมด</th><th class="has-text-centered has-text-danger">เคลม</th><th class="has-text-right">อัตราเคลม</th></tr></thead><tbody id="tb-qc"></tbody></table></div>
+        </div>
+      </div>
+      <div class="column is-6">
+        <div class="box-dark" style="border: 1px solid #ff3860;">
+          <h2 class="subtitle is-6 has-text-danger mb-3"><i class="fas fa-exclamation-triangle"></i> งานดอง / ตามตัวลูกค้า (> 15 วัน)</h2>
+          <div class="table-container" style="max-height: 200px; overflow-y: auto;">
+            <table class="table is-narrow"><thead><tr><th>รหัส</th><th>รุ่น / ช่าง</th><th>เบอร์โทร</th><th class="has-text-right">ค้างมาแล้ว</th></tr></thead><tbody id="tb-aging"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="food-dashboard" class="dashboard-container hidden-section">
+    <div class="is-flex is-justify-content-space-between is-align-items-center mb-5">
+      <h1 class="title is-4 has-text-success"><i class="fas fa-utensils"></i> แดชบอร์ดร้านอาหารป่า <span class="tag is-success is-light is-rounded ml-2">Live 🟢</span></h1>
+      <button class="button is-success is-small is-rounded" onclick="exportToCSV('food')"><i class="fas fa-file-excel mr-2"></i> โหลด Excel</button>
+    </div>
+    <div class="filter-box">
+      <div class="columns is-mobile is-multiline">
+        <div class="column is-6-tablet is-12-mobile"><label class="label has-text-grey-light is-small">📅 เลือกเดือน</label><div class="select is-fullwidth"><select id="f-month" onchange="updateFoodView()"></select></div></div>
+        <div class="column is-6-tablet is-12-mobile"><label class="label has-text-grey-light is-small">👤 เลือกพนักงาน/แคชเชียร์</label><div class="select is-fullwidth"><select id="f-staff" onchange="updateFoodView()"></select></div></div>
+      </div>
+    </div>
+    
+    <div class="columns is-mobile is-multiline mb-5">
+      <div class="column is-6-mobile is-3-tablet"><div class="stat-card green"><p class="is-size-7 has-text-grey-light">รายรับรวม (ยอดขาย)</p><p class="stat-value has-text-success" id="f-income">฿0</p></div></div>
+      <div class="column is-6-mobile is-3-tablet"><div class="stat-card red"><p class="is-size-7 has-text-grey-light">รายจ่ายรวม (ทุน/ของสด)</p><p class="stat-value has-text-danger" id="f-expense">฿0</p></div></div>
+      <div class="column is-6-mobile is-3-tablet"><div class="stat-card blue"><p class="is-size-7 has-text-grey-light">กำไรสุทธิ (เงินเหลือ)</p><p class="stat-value has-text-info" id="f-profit">฿0</p></div></div>
+      <div class="column is-6-mobile is-3-tablet"><div class="stat-card purple"><p class="is-size-7 has-text-grey-light">จำนวนรายการเสิร์ฟ</p><p class="stat-value has-text-primary" id="f-qty">0 <span class="is-size-6">ชิ้น/จาน</span></p></div></div>
+    </div>
+    
+    <div class="columns is-desktop is-multiline">
+      <div class="column is-8"><div class="box-dark"><h2 class="subtitle is-6 has-text-white mb-3"><i class="fas fa-chart-line has-text-success"></i> กราฟแนวโน้มยอดขายรายวัน (Daily Trend)</h2><canvas id="foodDailyChart" height="100"></canvas></div></div>
+      <div class="column is-4"><div class="box-dark"><h2 class="subtitle is-6 has-text-white mb-3"><i class="fas fa-wallet has-text-info"></i> สัดส่วนการรับชำระเงิน</h2><canvas id="foodPayChart" height="200"></canvas></div></div>
+    </div>
+
+    <div class="columns is-desktop is-multiline">
+      <div class="column is-7"><div class="box-dark"><h2 class="subtitle is-6 has-text-white mb-3"><i class="fas fa-fire has-text-danger"></i> 10 อันดับ เมนูขายดีที่สุด</h2><canvas id="foodBestsellerChart" height="130"></canvas></div></div>
+      <div class="column is-5"><div class="box-dark"><h2 class="subtitle is-6 has-text-white mb-3"><i class="fas fa-users has-text-warning"></i> ยอดขายตามพนักงาน</h2><div class="table-container"><table class="table is-narrow"><thead><tr><th>ชื่อพนักงาน</th><th class="has-text-centered">รายการ</th><th class="has-text-right">ยอดขาย (บาท)</th></tr></thead><tbody id="tb-food-staff"></tbody></table></div></div></div>
+    </div>
+  </div>
+
+  <script>
+    let savedPin = ""; let autoRefreshInterval; 
+    let repairJobs = []; let saleJobs = []; let foodIncome = []; let foodExpense = [];
+    
+    let repairTrendChartInst = null; let repairPieChartInst = null;
+    let foodDailyChartInst = null; let foodPayChartInst = null; let foodBestsellerChartInst = null;
+    
+    Chart.defaults.color = '#ccc'; Chart.defaults.borderColor = '#333';
+    const techColors = ['#ff3860', '#48c774', '#3273dc', '#ffdd57', '#b86bff', '#00d1b2', '#ff9f43', '#8c67ef', '#f14668', '#3e8ed0'];
+
+    function login() {
+      const pin = document.getElementById('pinInput').value;
+      const btn = document.getElementById('btn-login');
+      btn.classList.add('is-loading'); document.getElementById('login-error').innerText = '';
+
+      google.script.run.withSuccessHandler(function(res) {
+        btn.classList.remove('is-loading');
+        if (res.status === 'success') {
+          savedPin = pin; 
+          repairJobs = res.data.repair || []; saleJobs = res.data.sale || []; 
+          foodIncome = res.data.foodIncome || []; foodExpense = res.data.foodExpense || [];
+          
+          document.getElementById('login-section').classList.add('hidden-section');
+          document.getElementById('ceo-navigation').classList.remove('hidden-section');
+          
+          buildRepairFilters(); buildFoodFilters();
+          switchTab('repair'); 
+          updateSyncTime();
+          startAutoRefresh();
+        } else { document.getElementById('login-error').innerText = res.message; }
+      }).getAdminData(pin);
+    }
+
+    function startAutoRefresh() {
+      autoRefreshInterval = setInterval(() => {
+        document.getElementById('sync-indicator').style.backgroundColor = "#ffdd57"; 
+        google.script.run.withSuccessHandler(function(res) {
+          if (res.status === 'success') {
+            repairJobs = res.data.repair || []; saleJobs = res.data.sale || []; 
+            foodIncome = res.data.foodIncome || []; foodExpense = res.data.foodExpense || [];
+            
+            if (!document.getElementById('repair-dashboard').classList.contains('hidden-section')) { updateRepairView(); } 
+            else { updateFoodView(); }
+            
+            updateSyncTime();
+            document.getElementById('sync-indicator').style.backgroundColor = "#48c774"; 
+          }
+        }).getAdminData(savedPin);
+      }, 30000); 
+    }
+
+    function updateSyncTime() {
+      const now = new Date();
+      const timeStr = ("0"+now.getHours()).slice(-2) + ":" + ("0"+now.getMinutes()).slice(-2) + ":" + ("0"+now.getSeconds()).slice(-2);
+      document.getElementById('last-sync-time').innerText = "อัปเดตล่าสุด: " + timeStr;
+    }
+
+    function switchTab(tabName) {
+      ['repair', 'food'].forEach(t => {
+        document.getElementById(`${t}-dashboard`).classList.add('hidden-section');
+        document.getElementById(`btn-nav-${t}`).classList.remove(`active-${t}`);
+      });
+
+      document.getElementById(`${tabName}-dashboard`).classList.remove('hidden-section');
+      document.getElementById(`btn-nav-${tabName}`).classList.add(`active-${tabName}`);
+      
+      if(tabName === 'repair') updateRepairView(); 
+      else updateFoodView();
+    }
+
+    function sortDateKeys(keys) {
+      return keys.sort((a, b) => {
+        if (a.includes('-') && b.includes('-')) return a.localeCompare(b);
+        if (a.includes('/') && b.includes('/')) { let partsA = a.split('/'); let partsB = b.split('/'); return (partsA[1] + partsA[0]).localeCompare(partsB[1] + partsB[0]); }
+        return a.localeCompare(b);
+      });
+    }
+
+    function getWeekStart(dateString) {
+      let d = new Date(dateString);
+      if (isNaN(d)) return "N/A";
+      let day = d.getDay();
+      let diff = d.getDate() - day + (day === 0 ? -6 : 1); 
+      let ws = new Date(d.setDate(diff));
+      return ("0" + ws.getDate()).slice(-2) + "/" + ("0" + (ws.getMonth()+1)).slice(-2);
+    }
+
+    function buildRepairFilters() {
+      let monthsSet = new Set();
+      repairJobs.forEach(j => monthsSet.add(j.month));
+      saleJobs.forEach(j => { if(j.addMonth !== "ไม่ระบุ") monthsSet.add(j.addMonth); if(j.soldMonth !== "ไม่ระบุ") monthsSet.add(j.soldMonth); });
+      const months = [...monthsSet].sort().reverse();
+      
+      let branchesSet = new Set();
+      repairJobs.forEach(j => branchesSet.add(j.branch));
+      saleJobs.forEach(j => branchesSet.add(j.branch));
+      const branches = [...branchesSet].sort();
+
+      let techsSet = new Set(); 
+      repairJobs.forEach(j => j.techs.forEach(t => techsSet.add(t))); 
+      saleJobs.forEach(j => j.techs.forEach(t => techsSet.add(t))); 
+      const techArr = [...techsSet].sort();
+      
+      let currM = document.getElementById('r-month').value; let currB = document.getElementById('r-branch').value; let currT = document.getElementById('r-tech').value;
+      
+      document.getElementById('r-month').innerHTML = `<option value="all">📅 รวมทุกเดือน</option>` + months.map(m => `<option value="${m}">${m}</option>`).join('');
+      document.getElementById('r-branch').innerHTML = `<option value="all">🏪 รวมทุกสาขา</option>` + branches.map(b => `<option value="${b}">${b}</option>`).join('');
+      document.getElementById('r-tech').innerHTML = `<option value="all">⚙️ รวมช่างทุกคน</option>` + techArr.map(t => `<option value="${t}">${t}</option>`).join('');
+      
+      if(currM && document.querySelector(`#r-month option[value="${currM}"]`)) document.getElementById('r-month').value = currM;
+      if(currB && document.querySelector(`#r-branch option[value="${currB}"]`)) document.getElementById('r-branch').value = currB;
+      if(currT && document.querySelector(`#r-tech option[value="${currT}"]`)) document.getElementById('r-tech').value = currT;
+    }
+
+    function updateRepairView() {
+      const mFilter = document.getElementById('r-month').value || 'all'; 
+      const bFilter = document.getElementById('r-branch').value || 'all'; 
+      const tFilter = document.getElementById('r-tech').value || 'all';
+      const trendType = document.getElementById('r-trend-type').value; 
+
+      let currentFilteredRepair = repairJobs.filter(j => { return (mFilter === 'all' || j.month === mFilter) && (bFilter === 'all' || j.branch === bFilter) && (tFilter === 'all' || j.techs.includes(tFilter)); });
+      let currentFilteredSale = saleJobs.filter(j => {
+        let m = j.status.includes("ขายแล้ว") ? j.soldMonth : j.addMonth; 
+        return (mFilter === 'all' || m === mFilter) && (bFilter === 'all' || j.branch === bFilter) && (tFilter === 'all' || j.techs.includes(tFilter));
+      });
+
+      let repairMoney = 0; let doneJobs = 0; let penJobs = 0; let retJobs = 0; let penMoney = 0;
+      let branchPieData = {}; let branchStats = {}; 
+      let catCounts = {}; let catCountsSale = {}; let qcStats = {};
+      let unifiedTechs = {};
+      
+      let trendMonthly = {}; 
+      let dailyTechRepair = {}; let weeklyTechRepair = {}; let activeTechsRepair = new Set();
+      let dailyTechSale = {}; let weeklyTechSale = {}; let activeTechsSale = new Set();
+      let allDaysSet = new Set(); let allWeeksSet = new Set();
+
+      const keywords = ['พัดลม', 'ทีวี', 'ตู้เย็น', 'เครื่องซักผ้า', 'ลำโพง', 'หม้อหุงข้าว', 'เตารีด', 'แอร์', 'ปั๊มน้ำ', 'เครื่องทำน้ำอุ่น', 'ไมโครเวฟ', 'คอมพิวเตอร์', 'ตู้น้ำ', 'ตู้แช่'];
+
+      let allBranches = new Set();
+      currentFilteredRepair.forEach(j => allBranches.add(j.branch));
+      currentFilteredSale.forEach(j => allBranches.add(j.branch));
+      
+      allBranches.forEach(b => { branchStats[b] = { dJ: 0, dM: 0, sJ: 0, sM: 0, pJ: 0, pM: 0 }; });
+
+      currentFilteredRepair.forEach(j => {
+        let isDone = j.status.includes("ส่งแล้ว"); let isReturn = j.status.includes("คืน");
+        if (!branchPieData[j.branch]) branchPieData[j.branch] = 0;
+        let splitPrice = j.price / j.techs.length;
+
+        if (isDone) { 
+          repairMoney += j.price; doneJobs++; 
+          branchStats[j.branch].dM += j.price; branchStats[j.branch].dJ++; 
+          branchPieData[j.branch] += j.price;
+          
+          if(!trendMonthly[j.month]) trendMonthly[j.month] = { repair:0, sale:0 }; 
+          trendMonthly[j.month].repair += j.price;
+
+          if(j.date) {
+            let dObj = new Date(j.date);
+            let dKey = ("0"+dObj.getDate()).slice(-2) + "/" + ("0"+(dObj.getMonth()+1)).slice(-2);
+            let wKey = getWeekStart(j.date);
+            
+            if(dKey !== "aN/aN" && dKey !== "N/A") {
+              allDaysSet.add(dKey); allWeeksSet.add(wKey);
+              if(!dailyTechRepair[dKey]) dailyTechRepair[dKey] = {};
+              if(!weeklyTechRepair[wKey]) weeklyTechRepair[wKey] = {};
+              
+              j.techs.forEach(t => {
+                activeTechsRepair.add(t);
+                dailyTechRepair[dKey][t] = (dailyTechRepair[dKey][t] || 0) + splitPrice;
+                weeklyTechRepair[wKey][t] = (weeklyTechRepair[wKey][t] || 0) + splitPrice;
+              });
+            }
+          }
+        } 
+        else if (isReturn) { retJobs++; } 
+        else { 
+          penJobs++; 
+          penMoney += j.price; 
+          branchStats[j.branch].pJ++; 
+          branchStats[j.branch].pM += j.price; 
+        }
+        
+        j.techs.forEach(t => { 
+          if (!unifiedTechs[t]) unifiedTechs[t] = { rDone:0, rShare:0, rRet:0, rPen:0, rPenM:0, sSold:0, sShare:0, sInv:0 };
+          if (!qcStats[t]) qcStats[t] = { total: 0, claims: 0 }; 
+          
+          qcStats[t].total++; 
+          if (j.isClaim) qcStats[t].claims++; 
+          
+          if (isDone) { unifiedTechs[t].rShare += splitPrice; unifiedTechs[t].rDone++; } 
+          else if (isReturn) { unifiedTechs[t].rRet++; } 
+          else { 
+            unifiedTechs[t].rPen++; 
+            unifiedTechs[t].rPenM += splitPrice; 
+          } 
+        });
+
+        let modelLower = j.model.toLowerCase(); let catFound = "อื่นๆ"; 
+        for (let k of keywords) { if (modelLower.includes(k)) { catFound = k; break; } } 
+        if (catFound === "อื่นๆ") catFound = "อื่นๆ (" + modelLower.split(' ')[0].substring(0, 15) + "...)"; 
+        if (!catCounts[catFound]) catCounts[catFound] = 0; 
+        catCounts[catFound]++;
+      });
+
+      let invCount = 0; let soldCount = 0; let saleMoney = 0;
+
+      currentFilteredSale.forEach(j => {
+        let isSold = j.status.includes("ขายแล้ว");
+        let splitPrice = j.actualPrice / (j.techs.length || 1); 
+
+        if (!branchPieData[j.branch]) branchPieData[j.branch] = 0;
+
+        if (isSold) { 
+          soldCount++; saleMoney += j.actualPrice; 
+          branchStats[j.branch].sM += j.actualPrice; branchStats[j.branch].sJ++;
+          branchPieData[j.branch] += j.actualPrice;
+
+          if(!trendMonthly[j.soldMonth]) trendMonthly[j.soldMonth] = { repair:0, sale:0 }; 
+          trendMonthly[j.soldMonth].sale += j.actualPrice;
+
+          if(j.soldDate) {
+            let dObj = new Date(j.soldDate);
+            let dKey = ("0"+dObj.getDate()).slice(-2) + "/" + ("0"+(dObj.getMonth()+1)).slice(-2);
+            let wKey = getWeekStart(j.soldDate);
+            
+            if(dKey !== "aN/aN" && dKey !== "N/A") {
+              allDaysSet.add(dKey); allWeeksSet.add(wKey);
+              if(!dailyTechSale[dKey]) dailyTechSale[dKey] = {};
+              if(!weeklyTechSale[wKey]) weeklyTechSale[wKey] = {};
+
+              j.techs.forEach(t => {
+                activeTechsSale.add(t);
+                dailyTechSale[dKey][t] = (dailyTechSale[dKey][t] || 0) + splitPrice;
+                weeklyTechSale[wKey][t] = (weeklyTechSale[wKey][t] || 0) + splitPrice;
+              });
+            }
+          }
+
+          let modelLower = j.model.toLowerCase(); let catFound = "อื่นๆ"; 
+          for (let k of keywords) { if (modelLower.includes(k)) { catFound = k; break; } } 
+          if (catFound === "อื่นๆ") catFound = "อื่นๆ (" + modelLower.split(' ')[0].substring(0, 15) + "...)"; 
+          if (!catCountsSale[catFound]) catCountsSale[catFound] = 0; 
+          catCountsSale[catFound]++;
+        } else { 
+          invCount++; 
+        }
+
+        j.techs.forEach(t => {
+          if (!unifiedTechs[t]) unifiedTechs[t] = { rDone:0, rShare:0, rRet:0, rPen:0, rPenM:0, sSold:0, sShare:0, sInv:0 };
+          if (isSold) { unifiedTechs[t].sSold++; unifiedTechs[t].sShare += splitPrice; } 
+          else { unifiedTechs[t].sInv++; }
+        });
+      });
+
+      if(document.getElementById('r-p-jobs')) document.getElementById('r-p-jobs').innerText = penJobs;
+      if(document.getElementById('r-p-money')) document.getElementById('r-p-money').innerText = "฿" + penMoney.toLocaleString();
+      if(document.getElementById('r-d-jobs')) document.getElementById('r-d-jobs').innerText = doneJobs;
+      if(document.getElementById('r-ret-jobs')) document.getElementById('r-ret-jobs').innerText = retJobs;
+      if(document.getElementById('r-money')) document.getElementById('r-money').innerText = "฿" + repairMoney.toLocaleString();
+      
+      if(document.getElementById('s-inv-jobs')) document.getElementById('s-inv-jobs').innerText = invCount;
+      if(document.getElementById('s-sold-jobs')) document.getElementById('s-sold-jobs').innerText = soldCount;
+      if(document.getElementById('s-money')) document.getElementById('s-money').innerText = "฿" + saleMoney.toLocaleString();
+      if(document.getElementById('total-money')) document.getElementById('total-money').innerText = "฿" + (repairMoney + saleMoney).toLocaleString();
+
+      if (repairTrendChartInst) repairTrendChartInst.destroy();
+      if (trendType === 'monthly') {
+        const rawLabels = sortDateKeys(Object.keys(trendMonthly)); 
+        const dataRepair = rawLabels.map(l => trendMonthly[l].repair);
+        const dataSale = rawLabels.map(l => trendMonthly[l].sale);
+        
+        repairTrendChartInst = new Chart(document.getElementById('repairTrendChart').getContext('2d'), { 
+          type: 'bar', 
+          data: { labels: rawLabels, datasets: [{ label: 'รายได้ซ่อม', data: dataRepair, backgroundColor: '#3273dc', borderRadius: 5 }, { label: 'รายได้ขายเครื่อง', data: dataSale, backgroundColor: '#b86bff', borderRadius: 5 }] }, 
+          options: { responsive: true, plugins: { legend: { position: 'top', labels: {color: '#ccc'} }, animation: {duration: 0} }, scales: { x: { stacked: true }, y: { stacked: true } } } 
+        });
+      } else {
+        const isWeekly = trendType.includes('weekly');
+        const isRepair = trendType.includes('repair');
+        
+        const sortedKeys = isWeekly ? sortDateKeys(Array.from(allWeeksSet)) : sortDateKeys(Array.from(allDaysSet)); 
+        const sourceData = isWeekly ? (isRepair ? weeklyTechRepair : weeklyTechSale) : (isRepair ? dailyTechRepair : dailyTechSale);
+        const techsList = Array.from(isRepair ? activeTechsRepair : activeTechsSale).sort();
+
+        const multiDatasets = techsList.map((t, idx) => {
+          let c = techColors[idx % techColors.length];
+          return { 
+            label: t, 
+            data: sortedKeys.map(k => sourceData[k] && sourceData[k][t] ? sourceData[k][t] : 0), 
+            borderColor: c, backgroundColor: c + '40', borderWidth: 2, 
+            pointBackgroundColor: c, pointRadius: 4, pointHoverRadius: 7, fill: false, tension: 0.3 
+          };
+        });
+        
+        repairTrendChartInst = new Chart(document.getElementById('repairTrendChart').getContext('2d'), { 
+          type: 'line', 
+          data: { labels: sortedKeys.map(k => isWeekly ? "สัปดาห์เริ่ม " + k : k), datasets: multiDatasets }, 
+          options: { responsive: true, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: true, position: 'top', labels: { color: '#ccc', usePointStyle: true, boxWidth: 8 } }, animation: {duration: 0} } } 
+        });
+      }
+
+      const labelsPie = Object.keys(branchPieData); const dataPie = labelsPie.map(l => branchPieData[l]); 
+      if(repairPieChartInst) repairPieChartInst.destroy(); 
+      repairPieChartInst = new Chart(document.getElementById('repairPieChart').getContext('2d'), { type: 'doughnut', data: { labels: labelsPie, datasets: [{ data: dataPie, backgroundColor: ['#48c774', '#ffdd57', '#ff3860', '#b86bff', '#fb8500'], borderWidth: 0 }] }, options: { responsive: true, cutout: '70%', plugins: { legend: { position: 'bottom', labels: {color: '#ccc'} }, animation: {duration: 0} } } });
+      
+      let unifiedArr = Object.keys(unifiedTechs).map(k => {
+        let d = unifiedTechs[k];
+        d.totalShare = d.rShare + d.sShare; 
+        return { name: k, ...d };
+      }).sort((a,b) => b.totalShare - a.totalShare); 
+
+      if(document.getElementById('tb-unified-tech')) {
+        document.getElementById('tb-unified-tech').innerHTML = unifiedArr.map(t => {
+          return `<tr>
+            <td><b>${t.name}</b></td>
+            <td class="has-text-centered has-text-info">${t.rDone}</td>
+            <td class="has-text-centered" style="color: #b86bff;">${t.sSold}</td>
+            <td class="has-text-right has-text-info">฿${t.rShare.toLocaleString()}</td>
+            <td class="has-text-right" style="color: #b86bff;">฿${t.sShare.toLocaleString()}</td>
+            <td class="has-text-right has-text-success has-text-weight-bold">฿${t.totalShare.toLocaleString()}</td>
+            <td class="has-text-centered ${t.rRet > 0 ? 'has-text-danger' : 'has-text-grey'}">${t.rRet}</td>
+            <td class="has-text-centered has-text-warning">${t.rPen}</td>
+            <td class="has-text-right has-text-danger">฿${t.rPenM.toLocaleString()}</td>
+            <td class="has-text-centered has-text-grey">${t.sInv}</td>
+          </tr>`;
+        }).join('') || `<tr><td colspan="10" class="has-text-centered has-text-grey">ไม่มีข้อมูลช่าง</td></tr>`;
+      }
+
+      if(document.getElementById('tb-branch')) {
+        const bArr = Object.keys(branchStats).map(k => ({ name: k, ...branchStats[k], totalM: branchStats[k].dM + branchStats[k].sM })).sort((a,b) => b.totalM - a.totalM); 
+        document.getElementById('tb-branch').innerHTML = bArr.map(b => `<tr>
+          <td><b>${b.name}</b></td>
+          <td class="has-text-centered has-text-info">${b.dJ}</td>
+          <td class="has-text-right has-text-info">฿${b.dM.toLocaleString()}</td>
+          <td class="has-text-centered" style="color: #b86bff;">${b.sJ}</td>
+          <td class="has-text-right" style="color: #b86bff;">฿${b.sM.toLocaleString()}</td>
+          <td class="has-text-right has-text-success has-text-weight-bold">฿${b.totalM.toLocaleString()}</td>
+          <td class="has-text-centered has-text-warning">${b.pJ}</td>
+          <td class="has-text-right has-text-danger">฿${b.pM.toLocaleString()}</td>
+        </tr>`).join('') || `<tr><td colspan="8" class="has-text-centered has-text-grey">ไม่มีข้อมูล</td></tr>`;
+      }
+
+      if(document.getElementById('tb-top5')) {
+        let top5 = Object.keys(catCounts).map(k => ({name: k, count: catCounts[k]})).sort((a,b) => b.count - a.count).slice(0, 5); document.getElementById('tb-top5').innerHTML = top5.map((t, i) => `<tr><td><span class="rank-badge">${i+1}</span></td><td><b>${t.name}</b></td><td class="has-text-centered has-text-info has-text-weight-bold">${t.count} เครื่อง</td></tr>`).join('') || `<tr><td colspan="3" class="has-text-centered has-text-grey">ไม่มีข้อมูล</td></tr>`;
+      }
+      if(document.getElementById('tb-top5-sale')) {
+        let top5Sale = Object.keys(catCountsSale).map(k => ({name: k, count: catCountsSale[k]})).sort((a,b) => b.count - a.count).slice(0, 5); document.getElementById('tb-top5-sale').innerHTML = top5Sale.map((t, i) => `<tr><td><span class="rank-badge" style="background:#b86bff;color:#fff;">${i+1}</span></td><td><b>${t.name}</b></td><td class="has-text-centered has-text-weight-bold" style="color:#b86bff;">${t.count} เครื่อง</td></tr>`).join('') || `<tr><td colspan="3" class="has-text-centered has-text-grey">ไม่มีข้อมูลการขาย</td></tr>`;
+      }
+      
+      if(document.getElementById('tb-qc')) {
+        const qcArr = Object.keys(qcStats).map(k => { let rate = qcStats[k].total > 0 ? ((qcStats[k].claims / qcStats[k].total) * 100).toFixed(1) : 0; return { name: k, ...qcStats[k], rate: parseFloat(rate) }; }).sort((a,b) => b.rate - a.rate); document.getElementById('tb-qc').innerHTML = qcArr.map(q => { let rateColor = q.rate > 10 ? 'has-text-warning' : (q.rate === 0 ? 'has-text-success' : ''); return `<tr><td>🧑‍🔧 ${q.name}</td><td class="has-text-centered">${q.total}</td><td class="has-text-centered ${q.claims > 0 ? 'has-text-danger' : 'has-text-grey'}">${q.claims}</td><td class="has-text-right ${rateColor}">${q.rate}%</td></tr>`; }).join('') || `<tr><td colspan="4" class="has-text-centered has-text-grey">ไม่มีข้อมูล</td></tr>`;
+      }
+      
+      if(document.getElementById('tb-aging')) {
+        let agingJobs = currentFilteredRepair.filter(j => !j.status.includes("ส่งแล้ว") && !j.status.includes("คืน") && j.days >= 15); agingJobs.sort((a,b) => b.days - a.days); 
+        document.getElementById('tb-aging').innerHTML = agingJobs.map(j => { 
+          let rowClass = j.days >= 30 ? 'has-text-danger' : 'has-text-warning'; 
+          return `<tr>
+            <td><span class="is-size-7">#${j.id}</span></td>
+            <td><b>${j.model}</b><br><span class="is-size-7 has-text-grey">${j.techs.join(', ')}</span></td>
+            <td><a href="tel:${j.phone.replace(/\D/g,'')}" class="has-text-info">${j.phone}</a></td>
+            <td class="has-text-right ${rowClass} has-text-weight-bold">${j.days} วัน</td>
+          </tr>`; 
+        }).join('') || `<tr><td colspan="4" class="has-text-centered has-text-success"><i class="fas fa-check-circle"></i> ไม่มีงานดองเกิน 15 วัน</td></tr>`;
+      }
+    }
+
+    // ==========================================
+    // ฟังก์ชันอาหารป่า และ อื่นๆ คงเดิม
+    // ==========================================
+    function buildFoodFilters() {
+      let allMonths = [...foodIncome.map(f=>f.month), ...foodExpense.map(f=>f.month)]; const months = [...new Set(allMonths)].sort().reverse(); const staffs = [...new Set(foodIncome.map(f => f.staff))].sort();
+      let currM = document.getElementById('f-month').value; let currS = document.getElementById('f-staff').value;
+      document.getElementById('f-month').innerHTML = `<option value="all">📅 รวมทุกเดือน</option>` + months.map(m => `<option value="${m}">${m}</option>`).join(''); document.getElementById('f-staff').innerHTML = `<option value="all">👤 รวมพนักงาน</option>` + staffs.map(s => `<option value="${s}">${s}</option>`).join('');
+      if(currM && document.querySelector(`#f-month option[value="${currM}"]`)) document.getElementById('f-month').value = currM; if(currS && document.querySelector(`#f-staff option[value="${currS}"]`)) document.getElementById('f-staff').value = currS;
+    }
+    
+    function updateFoodView() {
+      const mFilter = document.getElementById('f-month').value || 'all'; const sFilter = document.getElementById('f-staff').value || 'all';
+      let filteredInc = foodIncome.filter(f => { return (mFilter === 'all' || f.month === mFilter) && (sFilter === 'all' || f.staff === sFilter); }); let filteredExp = foodExpense.filter(f => { return (mFilter === 'all' || f.month === mFilter); });
+      let totalInc = 0; let totalQty = 0; let totalExp = 0; let staffStats = {}; let itemStats = {}; let dailyTrend = {}; let payStats = {'เงินสด':0, 'เงินโอน':0};
+      filteredExp.forEach(e => { totalExp += e.price; });
+      filteredInc.forEach(f => { 
+        totalInc += f.price; totalQty += f.qty; 
+        if(payStats[f.payType] !== undefined) payStats[f.payType] += f.price; 
+        let d = new Date(f.dateStr); let dKey = (!isNaN(d) && f.dateStr !== "N/A") ? ("0"+d.getDate()).slice(-2) + "/" + ("0"+(d.getMonth()+1)).slice(-2) : "N/A"; 
+        if(dKey !== "N/A") { if (!dailyTrend[dKey]) dailyTrend[dKey] = 0; dailyTrend[dKey] += f.price; }
+        if (!staffStats[f.staff]) staffStats[f.staff] = { qty: 0, price: 0 }; staffStats[f.staff].qty += f.qty; staffStats[f.staff].price += f.price;
+        if (!itemStats[f.item]) itemStats[f.item] = { qty: 0, price: 0 }; itemStats[f.item].qty += f.qty; itemStats[f.item].price += f.price;
+      });
+      
+      document.getElementById('f-income').innerText = "฿" + totalInc.toLocaleString(); document.getElementById('f-expense').innerText = "฿" + totalExp.toLocaleString(); document.getElementById('f-profit').innerText = "฿" + (totalInc - totalExp).toLocaleString(); document.getElementById('f-qty').innerText = totalQty.toLocaleString() + " ชิ้น";
+      const sArr = Object.keys(staffStats).map(k => ({ name: k, ...staffStats[k] })).sort((a,b) => b.price - a.price); document.getElementById('tb-food-staff').innerHTML = sArr.map(s => `<tr><td>${s.name}</td><td class="has-text-centered">${s.qty.toLocaleString()}</td><td class="has-text-right has-text-success has-text-weight-bold">฿${s.price.toLocaleString()}</td></tr>`).join('') || `<tr><td colspan="3" class="has-text-centered has-text-grey">ไม่มีข้อมูล</td></tr>`;
+      const labelsDaily = sortDateKeys(Object.keys(dailyTrend)); const dataDaily = labelsDaily.map(l => dailyTrend[l]);
+      if(foodDailyChartInst) foodDailyChartInst.destroy(); foodDailyChartInst = new Chart(document.getElementById('foodDailyChart').getContext('2d'), { type: 'line', data: { labels: labelsDaily, datasets: [{ label: 'ยอดขาย (บาท)', data: dataDaily, borderColor: '#48c774', backgroundColor: 'rgba(72, 199, 116, 0.2)', fill: true, tension: 0.3 }] }, options: { responsive: true, plugins: { legend: { display: false }, animation: {duration: 0} } } });
+      if(foodPayChartInst) foodPayChartInst.destroy(); foodPayChartInst = new Chart(document.getElementById('foodPayChart').getContext('2d'), { type: 'doughnut', data: { labels: ['เงินสด', 'เงินโอน'], datasets: [{ data: [payStats['เงินสด'], payStats['เงินโอน']], backgroundColor: ['#3273dc', '#b86bff'], borderWidth: 0 }] }, options: { responsive: true, cutout: '70%', plugins: { legend: { position: 'bottom', labels: {color: '#fff'} }, animation: {duration: 0} } } });
+      const iArr = Object.keys(itemStats).map(k => ({ name: k, ...itemStats[k] })).sort((a,b) => b.qty - a.qty); const top10 = iArr.slice(0, 10);
+      if(foodBestsellerChartInst) foodBestsellerChartInst.destroy(); foodBestsellerChartInst = new Chart(document.getElementById('foodBestsellerChart').getContext('2d'), { type: 'bar', data: { labels: top10.map(t=>t.name), datasets: [{ label: 'จำนวน (จาน/ขวด)', data: top10.map(t=>t.qty), backgroundColor: '#ffdd57', borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false }, animation: {duration: 0} } } });
+      document.getElementById('tb-food-all').innerHTML = iArr.map(i => `<tr><td>${i.name}</td><td class="has-text-centered has-text-info">${i.qty.toLocaleString()}</td><td class="has-text-right has-text-success">฿${i.price.toLocaleString()}</td></tr>`).join('') || `<tr><td colspan="3" class="has-text-centered has-text-grey">ไม่มีข้อมูล</td></tr>`;
+    }
+
+    function exportToCSV(type) { /* โค้ดส่งออก Excel */ }
+  </script>
+</body>
+</html>
